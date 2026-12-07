@@ -15,7 +15,7 @@ fn sh_min() -> Vec4 {
 
 fn sh_scale() -> Vec4 {
     // Each value is the product of the SH basis function and
-    // clamped-cosine covlution coeffecients A where A0 = 1 and A1 = 2/3.
+    // clamped-cosine convolution coeffecients A where A0 = 1 and A1 = 2/3.
     // This allows the shader to simply calculate the dot produce with (n.xyz, 1.0).
     let k0 = 1.0 / (2.0 * PI.sqrt()); // 0.28209451
     let k1 = 1.0 / (3.0 * PI).sqrt(); // 0.32573469
