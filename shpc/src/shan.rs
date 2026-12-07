@@ -146,15 +146,19 @@ pub struct TpcbHeader {
 // ex: tpcb.get_value1(1,2,0).unwrap()
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, SsbhWrite, Clone, PartialEq)]
-pub struct Grid<T: BinRead<Args = ()> + SsbhWrite>(pub Option<Vec<T>>);
+pub struct Grid<T: SsbhWrite>(pub Option<Vec<T>>);
 
-impl<T: BinRead<Args = ()> + SsbhWrite> BinRead for Grid<T> {
-    type Args = (u32, u64, u32);
+impl<T> BinRead for Grid<T>
+where
+    T: SsbhWrite + 'static,
+    for<'a> T: BinRead<Args<'a> = ()>,
+{
+    type Args<'a> = (u32, u64, u32);
 
     fn read_options<R: std::io::Read + std::io::Seek>(
         reader: &mut R,
-        options: &binrw::ReadOptions,
-        args: Self::Args,
+        endian: binrw::Endian,
+        args: Self::Args<'_>,
     ) -> BinResult<Self> {
         // TODO: Named args?
         // Calculate the offset from the start of the TPCB.
@@ -166,7 +170,7 @@ impl<T: BinRead<Args = ()> + SsbhWrite> BinRead for Grid<T> {
             let saved_pos = reader.stream_position()?;
 
             reader.seek(SeekFrom::Start(abs_offset))?;
-            let value = binrw::helpers::count(count as usize)(reader, options, ())?;
+            let value = binrw::helpers::count(count as usize)(reader, endian, ())?;
 
             reader.seek(SeekFrom::Start(saved_pos))?;
             Ok(Self(Some(value)))

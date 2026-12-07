@@ -54,7 +54,7 @@ impl From<&Shan> for ShanFile {
                 .zip(shan.tpcb_starting_frames.iter())
                 .map(|(tpcb, starting_frame)| TpcbData {
                     starting_frame: *starting_frame,
-                    coefficients: tpcb.as_ref().unwrap().into(),
+                    coefficients: tpcb.0.as_ref().unwrap().into(),
                 })
                 .collect(),
         }

@@ -1,5 +1,7 @@
 //! Functions for compressing and decompressing spherical harmonic coefficients.
-use glam::{const_vec4, Vec4};
+use std::f32::consts::PI;
+
+use glam::{vec4, Vec4};
 
 // Constants were determined experimentally from the uniform buffer vp_c11 in Ryujinx emulator.
 // An example of the buffer output from debugging with RenderDoc.
@@ -7,9 +9,18 @@ use glam::{const_vec4, Vec4};
 // vp_c11[20] 0.1481, -0.2962, -0.08551, 0.35544 float4
 // vp_c11[21] 0.1481, -0.2962, -0.08551, 0.35544 float4
 // TODO: Should it be possible for decompress -> compress -> decompress to be 1:1 given the low precision (8-bit)?
-const SH_MIN: Vec4 = const_vec4!([0.1481, -0.2962, -0.08551, 0.35544]);
-const SH_SCALE: Vec4 = const_vec4!([0.32573469, 0.32573469, 0.32573469, 0.28209451]);
+fn sh_min() -> Vec4 {
+    vec4(0.1481, -0.2962, -0.08551, 0.35544)
+}
 
+fn sh_scale() -> Vec4 {
+    // Each value is the product of the SH basis function and
+    // clamped-cosine covlution coeffecients A where A0 = 1 and A1 = 2/3.
+    // This allows the shader to simply calculate the dot produce with (n.xyz, 1.0).
+    let k0 = 1.0 / (2.0 * PI.sqrt()); // 0.28209451
+    let k1 = 1.0 / (3.0 * PI).sqrt(); // 0.32573469
+    vec4(k1, k1, k1, k0)
+}
 // TODO: Investigate why the coefficients in game can sometimes be nan.
 pub fn decompress_coefficients(unk5: f32, unk6: f32, compressed_coefficients: [u8; 4]) -> [f32; 4] {
     // Reverse the coefficients to match how they appear in the uniform buffer.
@@ -21,19 +32,25 @@ pub fn decompress_coefficients(unk5: f32, unk6: f32, compressed_coefficients: [u
         compressed_coefficients[0] as f32,
     );
 
-    let min_value = SH_MIN + SH_SCALE * unk5;
-    let scale = SH_SCALE * unk6;
+    let sh_scale = sh_scale();
+    let sh_min = sh_min();
+
+    let min_value = sh_min + sh_scale * unk5;
+    let scale = sh_scale * unk6;
     (t * scale + min_value).to_array()
 }
 
 pub fn compress_coefficients(unk5: f32, unk6: f32, coefficients: [f32; 4]) -> [u8; 4] {
     let t = Vec4::from(coefficients);
 
-    let min_value = SH_MIN + SH_SCALE * unk5;
+    let sh_scale = sh_scale();
+    let sh_min = sh_min();
+
+    let min_value = sh_min + sh_scale * unk5;
 
     // When unk6 is zero, the result doesn't depend on the buffer values.
     // We'll just a buffer of all zeros to avoid division by zero.
-    let scale = SH_SCALE * unk6;
+    let scale = sh_scale * unk6;
     let buffer = if unk6 != 0.0 {
         (t - min_value) / scale
     } else {
